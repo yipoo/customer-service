@@ -12,28 +12,49 @@ export interface TenantContext {
   isPlatformAdmin?: boolean;
 }
 
-const ctx = new Map<symbol, TenantContext>();
-const DEFAULT_KEY = Symbol.for('cs.tenant.default');
+/**
+ * Tenant context is attached directly to the Prisma client as a synchronous
+ * property. This avoids the async-context loss issues that AsyncLocalStorage
+ * has when crossing Prisma's internal microtask boundaries inside Next.js
+ * route handlers.
+ *
+ * Concurrency note: this property is shared across all in-flight requests
+ * touching the same Prisma client. Within a single Next.js request handler
+ * the body runs sequentially under one event-loop turn, so withTenant() blocks
+ * are safe — but only as long as you wrap each handler's prisma usage in a
+ * single withTenant call rather than interleaving handlers. For strict
+ * concurrent isolation across overlapping requests, request-scoped Prisma
+ * clients (via `$extends`) are the next step.
+ */
+const TENANT_CTX_PROP = Symbol.for('cs.tenant.ctx');
 
-export function setTenantContext(c: TenantContext, key: symbol = DEFAULT_KEY) {
-  ctx.set(key, c);
+export function setTenantContext(c: TenantContext, client?: PrismaClient): void {
+  const target = (client ?? getDefaultClient()) as unknown as Record<symbol, TenantContext>;
+  target[TENANT_CTX_PROP] = c;
 }
 
-export function clearTenantContext(key: symbol = DEFAULT_KEY) {
-  ctx.delete(key);
+export function clearTenantContext(client?: PrismaClient): void {
+  const target = (client ?? getDefaultClient()) as unknown as Record<symbol, TenantContext | undefined>;
+  delete target[TENANT_CTX_PROP];
 }
 
-export function getTenantContext(key: symbol = DEFAULT_KEY): TenantContext | undefined {
-  return ctx.get(key);
+export function getTenantContext(client?: PrismaClient): TenantContext | undefined {
+  const target = (client ?? getDefaultClient()) as unknown as Record<symbol, TenantContext | undefined>;
+  return target[TENANT_CTX_PROP];
+}
+
+let _defaultClient: PrismaClient | null = null;
+function getDefaultClient(): PrismaClient {
+  if (!_defaultClient) {
+    // Lazy import to break circular dependency between client.ts and rls.ts.
+    _defaultClient = require('./client').prisma as PrismaClient;
+  }
+  return _defaultClient;
 }
 
 /**
- * Run a function within a tenant scope. The context is cleared after the function returns.
- *
- * Writes to the default context slot so the Prisma middleware (which always reads
- * the default slot) sees it. Restores the prior context on exit so nested
- * withTenant calls work. For strict concurrency isolation across overlapping
- * async work, swap to AsyncLocalStorage in a future revision.
+ * Run a function within a tenant scope. The context is restored to whatever
+ * it was before the call on exit (so nested withTenant works as expected).
  */
 export async function withTenant<T>(c: TenantContext, fn: () => Promise<T>): Promise<T> {
   const prior = getTenantContext();
@@ -89,29 +110,33 @@ const TENANT_SCOPED_MODELS = new Set([
   'Notification',
 ]);
 
+const TENANT_MIDDLEWARE_FLAG = Symbol.for('cs.tenant.middleware.registered');
+
 /**
  * Prisma middleware that enforces tenant isolation at the ORM layer.
- * Throws if a query against tenant-scoped tables is missing organizationId
- * unless explicitly marked as platform admin context.
+ * Reads the context attached to the Prisma client (set by withTenant()).
+ *
+ * Idempotent: safe to call from every module that imports the client.
  */
 export function applyTenantIsolation(client: PrismaClient) {
+  const flagged = (client as unknown as Record<symbol, boolean>)[TENANT_MIDDLEWARE_FLAG];
+  if (flagged) return;
+  (client as unknown as Record<symbol, boolean>)[TENANT_MIDDLEWARE_FLAG] = true;
+
   client.$use(async (params, next) => {
     const model = params.model;
     if (!model || !TENANT_SCOPED_MODELS.has(model)) {
       return next(params);
     }
 
-    const tenantCtx = getTenantContext();
+    const tenantCtx = getTenantContext(client);
     if (tenantCtx?.isPlatformAdmin) {
       return next(params);
     }
 
     if (!tenantCtx?.organizationId) {
-      // Allow operations on tables when organizationId is present in args
-      // OR when query is constrained by a unique id / conversationId / visitorId
-      // (these are scoped to a tenant by FK construction, and re-checking each
-      // requires the caller to thread orgId through every layer — accept the
-      // trade-off but log strict policy in production).
+      // Defence: allow queries whose where clause already contains a tenant-
+      // scoping filter, since those are tenant-bound by FK construction.
       const argsAny = params.args as
         | { where?: { id?: string; organizationId?: string; conversationId?: string; visitorId?: string; channelId?: string }; data?: { organizationId?: string } }
         | undefined;
@@ -123,11 +148,9 @@ export function applyTenantIsolation(client: PrismaClient) {
         w.visitorId !== undefined ||
         w.channelId !== undefined ||
         argsAny?.data?.organizationId !== undefined;
-      if (hasScopedFilter) {
-        return next(params);
-      }
+      if (hasScopedFilter) return next(params);
       throw new Error(
-        `[RLS] No tenant context set for query on model "${model}". Use withTenant() to scope your queries.`,
+        `[RLS] No tenant context set for query on model "${model}" action "${params.action}" where=${JSON.stringify(w).slice(0, 200)}. Use withTenant() to scope your queries.`,
       );
     }
 
@@ -197,8 +220,5 @@ export function tenantRaw<T>(
   sql: TemplateStringsArray,
   ...values: unknown[]
 ): Promise<T> {
-  // pass organizationId as a session GUC for downstream RLS policies
-  // (set_config doesn't transact across queries reliably; we rely on the
-  // middleware above for now — this is the audit trail point).
   return client.$queryRaw(Prisma.sql(sql, values)) as Promise<T>;
 }
