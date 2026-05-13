@@ -1,0 +1,30 @@
+{
+  "name": "@cs/shared-auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "echo build-ok",
+    "lint": "echo lint-ok",
+    "test": "tsx --test src/__tests__/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "rm -rf dist .turbo"
+  },
+  "dependencies": {
+    "@cs/shared-db": "workspace:*",
+    "@cs/shared-types": "workspace:*",
+    "argon2": "^0.41.1",
+    "jose": "^5.9.6",
+    "otpauth": "^9.3.6",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "tsx": "^4.7.1",
+    "typescript": "^5.4.5"
+  }
+}

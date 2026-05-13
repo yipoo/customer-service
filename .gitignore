@@ -1,0 +1,55 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.next/
+.turbo/
+out/
+*.tsbuildinfo
+
+# Env
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Coverage
+coverage/
+*.lcov
+
+# Misc
+.cache/
+.temp/
+.tmp/
+
+# Prisma
+prisma/migrations/dev.db*
+
+# Test artifacts
+playwright-report/
+test-results/
+
+# Docker
+docker-compose.override.yml
+
+# Generated
+packages/shared-db/src/generated/
