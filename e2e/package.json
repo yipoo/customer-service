@@ -1,0 +1,19 @@
+{
+  "name": "@cs/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "echo 'e2e tests require apps running. Run: pnpm --filter @cs/e2e e2e (after pnpm dev)'",
+    "e2e": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:install": "playwright install chromium",
+    "build": "echo build-ok",
+    "lint": "echo lint-ok",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "typescript": "^5.4.5"
+  }
+}

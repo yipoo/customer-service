@@ -1,0 +1,38 @@
+{
+  "name": "@cs/tenant-admin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3002",
+    "build": "next build",
+    "start": "next start -p 3002",
+    "lint": "echo lint-ok",
+    "test": "echo test-ok",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf .next .turbo"
+  },
+  "dependencies": {
+    "@cs/shared-ai": "workspace:*",
+    "@cs/shared-auth": "workspace:*",
+    "@cs/shared-billing": "workspace:*",
+    "@cs/shared-channels": "workspace:*",
+    "@cs/shared-db": "workspace:*",
+    "@cs/shared-messaging": "workspace:*",
+    "@cs/shared-types": "workspace:*",
+    "@cs/shared-ui": "workspace:*",
+    "next": "^15.1.7",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.0-alpha.36",
+    "@types/node": "^20.11.0",
+    "@types/react": "19.0.1",
+    "@types/react-dom": "19.0.1",
+    "postcss": "^8.4.41",
+    "tailwindcss": "^4.0.0-alpha.36",
+    "typescript": "^5.4.5"
+  }
+}

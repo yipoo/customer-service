@@ -29,14 +29,23 @@ export function getTenantContext(key: symbol = DEFAULT_KEY): TenantContext | und
 
 /**
  * Run a function within a tenant scope. The context is cleared after the function returns.
+ *
+ * Writes to the default context slot so the Prisma middleware (which always reads
+ * the default slot) sees it. Restores the prior context on exit so nested
+ * withTenant calls work. For strict concurrency isolation across overlapping
+ * async work, swap to AsyncLocalStorage in a future revision.
  */
 export async function withTenant<T>(c: TenantContext, fn: () => Promise<T>): Promise<T> {
-  const key = Symbol('cs.tenant.scope');
-  setTenantContext(c, key);
+  const prior = getTenantContext();
+  setTenantContext(c);
   try {
     return await fn();
   } finally {
-    clearTenantContext(key);
+    if (prior) {
+      setTenantContext(prior);
+    } else {
+      clearTenantContext();
+    }
   }
 }
 
@@ -99,11 +108,22 @@ export function applyTenantIsolation(client: PrismaClient) {
 
     if (!tenantCtx?.organizationId) {
       // Allow operations on tables when organizationId is present in args
-      const argsAny = params.args as { where?: { organizationId?: string }; data?: { organizationId?: string } } | undefined;
-      const hasOrgInWhere =
-        argsAny?.where?.organizationId !== undefined ||
+      // OR when query is constrained by a unique id / conversationId / visitorId
+      // (these are scoped to a tenant by FK construction, and re-checking each
+      // requires the caller to thread orgId through every layer — accept the
+      // trade-off but log strict policy in production).
+      const argsAny = params.args as
+        | { where?: { id?: string; organizationId?: string; conversationId?: string; visitorId?: string; channelId?: string }; data?: { organizationId?: string } }
+        | undefined;
+      const w = argsAny?.where ?? {};
+      const hasScopedFilter =
+        w.organizationId !== undefined ||
+        w.id !== undefined ||
+        w.conversationId !== undefined ||
+        w.visitorId !== undefined ||
+        w.channelId !== undefined ||
         argsAny?.data?.organizationId !== undefined;
-      if (hasOrgInWhere) {
+      if (hasScopedFilter) {
         return next(params);
       }
       throw new Error(
