@@ -6,7 +6,9 @@
   "packageManager": "pnpm@10.33.3",
   "scripts": {
     "build": "turbo run build",
+    "predev": "bash scripts/kill-ports.sh",
     "dev": "turbo run dev",
+    "kill-ports": "bash scripts/kill-ports.sh",
     "lint": "turbo run lint",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",

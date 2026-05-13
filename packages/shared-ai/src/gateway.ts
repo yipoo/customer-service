@@ -38,12 +38,30 @@ export class AIGateway {
   private providers: Record<string, AIProvider>;
 
   constructor(private prisma: PrismaClient, private config: GatewayConfig = {}) {
-    const mock = config.mockMode ?? process.env.AI_MOCK_MODE === 'true';
+    // Mock mode:
+    //  - 'true'  → always mock
+    //  - 'auto'  (default) → mock only if NO provider key is configured
+    //  - 'false' → never mock (errors if no key)
+    const modeRaw = (config.mockMode === true ? 'true' : config.mockMode === false ? 'false' : process.env.AI_MOCK_MODE ?? 'auto').toLowerCase();
+    const hasAnyKey =
+      !!process.env.QWEN_API_KEY ||
+      !!process.env.ANTHROPIC_API_KEY ||
+      !!process.env.OPENAI_API_KEY ||
+      !!process.env.DEEPSEEK_API_KEY;
+    const mock = modeRaw === 'true' || (modeRaw === 'auto' && !hasAnyKey);
+
     if (mock) {
       const m = new MockProvider();
       this.providers = { anthropic: m, openai: m, deepseek: m, qwen: m, mock: m } as Record<string, AIProvider>;
     } else {
       this.providers = {
+        qwen: new OpenAICompatProvider(
+          'qwen',
+          'https://dashscope.aliyuncs.com/compatible-mode/v1',
+          process.env.QWEN_API_KEY ?? '',
+          // Qwen3 series + commercial-tier
+          ['qwen-plus', 'qwen-turbo', 'qwen-max', 'qwen3-32b', 'qwen3-235b-a22b-instruct', 'qwen-long'],
+        ),
         anthropic: new AnthropicProvider(),
         openai: new OpenAICompatProvider('openai', 'https://api.openai.com/v1', process.env.OPENAI_API_KEY ?? '', [
           'gpt-4o',
@@ -53,12 +71,6 @@ export class AIGateway {
           'deepseek-chat',
           'deepseek-coder',
         ]),
-        qwen: new OpenAICompatProvider(
-          'qwen',
-          'https://dashscope.aliyuncs.com/compatible-mode/v1',
-          process.env.QWEN_API_KEY ?? '',
-          ['qwen-plus', 'qwen-turbo'],
-        ),
         mock: new MockProvider(),
       };
     }
@@ -82,8 +94,8 @@ export class AIGateway {
       // table may not exist yet during init
     }
     return {
-      provider: 'anthropic',
-      model: this.config.defaultModel ?? process.env.AI_DEFAULT_MODEL ?? 'claude-sonnet-4-6',
+      provider: process.env.AI_DEFAULT_PROVIDER ?? 'qwen',
+      model: this.config.defaultModel ?? process.env.AI_DEFAULT_MODEL ?? 'qwen-plus',
       systemPrompt: '',
       parameters: {},
     };
@@ -203,6 +215,14 @@ export class AIGateway {
 
 /** Cost in CNY per 1M tokens, rough estimate. */
 const COST_TABLE: Record<string, { in: number; out: number }> = {
+  // Qwen (DashScope) — 阿里云官方报价（CNY / 1M token, 截至 2026-05）
+  'qwen-plus': { in: 0.8, out: 2 },
+  'qwen-turbo': { in: 0.3, out: 0.6 },
+  'qwen-max': { in: 20, out: 60 },
+  'qwen-long': { in: 0.5, out: 2 },
+  'qwen3-32b': { in: 0.5, out: 1.5 },
+  'qwen3-235b-a22b-instruct': { in: 2, out: 8 },
+  // Anthropic / OpenAI (估算 CNY)
   'claude-opus-4-7': { in: 15, out: 75 },
   'claude-sonnet-4-6': { in: 3, out: 15 },
   'claude-haiku-4-5-20251001': { in: 0.8, out: 4 },
