@@ -67,9 +67,22 @@ async function authenticate(req: IncomingMessage): Promise<ClientCtx | null> {
     if (!rl.ok) return null;
     const org = await prisma.organization.findUnique({ where: { slug: orgSlug } });
     if (!org || org.status === 'suspended' || org.status === 'deleted') return null;
-    const visitor = await prisma.visitor.findFirst({
-      where: { organizationId: org.id, OR: [{ id: visitorId }, { externalId: visitorId }] },
-    }).catch(() => null);
+    // Prisma's `id` column is UUID — passing a non-UUID throws. Try UUID lookup
+    // first only when the input looks like a UUID, then fall back to externalId.
+    const looksLikeUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(visitorId);
+    const visitor = await withTenant({ organizationId: org.id, isPlatformAdmin: true }, () =>
+      prisma.visitor.findFirst({
+        where: {
+          organizationId: org.id,
+          OR: looksLikeUuid
+            ? [{ id: visitorId }, { externalId: visitorId }]
+            : [{ externalId: visitorId }],
+        },
+      }),
+    ).catch((e) => {
+      console.warn('[ws-auth] visitor lookup failed:', (e as Error).message);
+      return null;
+    });
     return {
       id: crypto.randomUUID(),
       kind: 'visitor',

@@ -43,13 +43,19 @@ export function getTenantContext(client?: PrismaClient): TenantContext | undefin
   return target[TENANT_CTX_PROP];
 }
 
-let _defaultClient: PrismaClient | null = null;
+declare global {
+  // eslint-disable-next-line no-var
+  var __prismaClient: PrismaClient | undefined;
+}
+
 function getDefaultClient(): PrismaClient {
-  if (!_defaultClient) {
-    // Lazy import to break circular dependency between client.ts and rls.ts.
-    _defaultClient = require('./client').prisma as PrismaClient;
+  // Read the singleton attached by client.ts to globalThis. This breaks the
+  // circular dependency without requiring `require()` (which doesn't exist in ESM).
+  const c = globalThis.__prismaClient;
+  if (!c) {
+    throw new Error('Prisma client not initialized. Import @cs/shared-db at app startup.');
   }
-  return _defaultClient;
+  return c;
 }
 
 /**
