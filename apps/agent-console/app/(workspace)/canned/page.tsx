@@ -1,12 +1,12 @@
 import { requireSession } from '../../../lib/session';
-import { prisma, applyTenantIsolation, withTenant } from '@cs/shared-db';
+import { prisma, applyTenantIsolation, withTenant, type CannedReply } from '@cs/shared-db';
 
 applyTenantIsolation(prisma);
 export const dynamic = 'force-dynamic';
 
 export default async function CannedPage() {
   const s = await requireSession();
-  const list = await withTenant({ organizationId: s.organizationId, userId: s.userId, role: s.role }, () =>
+  const list = await withTenant<CannedReply[]>({ organizationId: s.organizationId, userId: s.userId, role: s.role }, () =>
     prisma.cannedReply.findMany({ orderBy: { usageCount: 'desc' }, take: 100 }),
   );
   return (

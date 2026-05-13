@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma, applyTenantIsolation, appendAudit } from '@cs/shared-db';
+import { prisma, applyTenantIsolation, appendAudit, withTenant } from '@cs/shared-db';
 import { verifyPassword, signAccessToken, signRefreshToken, recordFailedLogin, clearFailedLogin, isLocked, verifyTotp } from '@cs/shared-auth';
 import { LoginSchema } from '@cs/shared-types';
 
@@ -21,10 +21,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: { code: 'LOCKED', message: '登录失败次数过多，请 15 分钟后重试' } }, { status: 429 });
   }
 
-  const user = await prisma.user.findFirst({
-    where: { email: body.email, deletedAt: null },
-    include: { organization: true },
-  });
+  const user = await withTenant({ organizationId: '', isPlatformAdmin: true }, () =>
+    prisma.user.findFirst({
+      where: { email: body.email, deletedAt: null },
+      include: { organization: true },
+    }),
+  );
 
   if (!user || !user.passwordHash) {
     recordFailedLogin(lockKey);
