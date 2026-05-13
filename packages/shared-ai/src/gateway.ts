@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@cs/shared-db';
+import { withTenant, type PrismaClient } from '@cs/shared-db';
 import type { AIChatTurn, AIModule, AIResponse } from '@cs/shared-types';
 import { AnthropicProvider, MockProvider, OpenAICompatProvider, type AIProvider } from './providers';
 import { getPrompt } from './prompts';
@@ -156,33 +156,38 @@ export class AIGateway {
       if (oldest) cache.delete(oldest);
     }
 
-    // Persist usage
+    // Persist usage (wrap in tenant context — upsert's where uses a composite
+    // unique key which the RLS middleware can't see organizationId in directly).
     try {
       const cost = computeCost(model, response.inputTokens, response.outputTokens);
-      await this.prisma.aISession.create({
-        data: {
-          organizationId: opts.organizationId,
-          conversationId: opts.conversationId,
-          module: opts.module,
-          modelUsed: model,
-          inputTokens: response.inputTokens,
-          outputTokens: response.outputTokens,
-          cacheHit: response.cacheHit,
-          cost,
-          durationMs: response.durationMs,
-          status: response.finishReason === 'fallback' ? 'fallback' : 'success',
-          request: { promptId: opts.promptId, lastMsg: sanitizedMessages[sanitizedMessages.length - 1]?.content?.slice(0, 200) } as never,
-          response: { text: response.text.slice(0, 500), toolCalls: response.toolCalls } as never,
-        },
-      });
+      await withTenant(
+        { organizationId: opts.organizationId, isPlatformAdmin: true },
+        async () => {
+          await this.prisma.aISession.create({
+            data: {
+              organizationId: opts.organizationId,
+              conversationId: opts.conversationId,
+              module: opts.module,
+              modelUsed: model,
+              inputTokens: response.inputTokens,
+              outputTokens: response.outputTokens,
+              cacheHit: response.cacheHit,
+              cost,
+              durationMs: response.durationMs,
+              status: response.finishReason === 'fallback' ? 'fallback' : 'success',
+              request: { promptId: opts.promptId, lastMsg: sanitizedMessages[sanitizedMessages.length - 1]?.content?.slice(0, 200) } as never,
+              response: { text: response.text.slice(0, 500), toolCalls: response.toolCalls } as never,
+            },
+          });
 
-      // Increment usage meter
-      const period = new Date().toISOString().slice(0, 7);
-      await this.prisma.usageMeter.upsert({
-        where: { organizationId_metric_period: { organizationId: opts.organizationId, metric: 'ai_messages', period } },
-        update: { value: { increment: 1 } as never },
-        create: { organizationId: opts.organizationId, metric: 'ai_messages', period, value: 1 },
-      });
+          const period = new Date().toISOString().slice(0, 7);
+          await this.prisma.usageMeter.upsert({
+            where: { organizationId_metric_period: { organizationId: opts.organizationId, metric: 'ai_messages', period } },
+            update: { value: { increment: 1 } as never },
+            create: { organizationId: opts.organizationId, metric: 'ai_messages', period, value: 1 },
+          });
+        },
+      );
     } catch (err) {
       // log but don't fail the call
       console.warn('[ai-gateway] failed to persist session:', err);
