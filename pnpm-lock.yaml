@@ -24,6 +24,67 @@ importers:
         specifier: ^5.4.5
         version: 5.9.3
 
+  apps/agent-console:
+    dependencies:
+      '@cs/shared-ai':
+        specifier: workspace:*
+        version: link:../../packages/shared-ai
+      '@cs/shared-auth':
+        specifier: workspace:*
+        version: link:../../packages/shared-auth
+      '@cs/shared-billing':
+        specifier: workspace:*
+        version: link:../../packages/shared-billing
+      '@cs/shared-channels':
+        specifier: workspace:*
+        version: link:../../packages/shared-channels
+      '@cs/shared-db':
+        specifier: workspace:*
+        version: link:../../packages/shared-db
+      '@cs/shared-messaging':
+        specifier: workspace:*
+        version: link:../../packages/shared-messaging
+      '@cs/shared-types':
+        specifier: workspace:*
+        version: link:../../packages/shared-types
+      '@cs/shared-ui':
+        specifier: workspace:*
+        version: link:../../packages/shared-ui
+      next:
+        specifier: ^15.1.7
+        version: 15.5.18(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      react:
+        specifier: ^19.0.0
+        version: 19.2.6
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.2.6(react@19.2.6)
+      zod:
+        specifier: ^3.23.8
+        version: 3.25.76
+    devDependencies:
+      '@tailwindcss/postcss':
+        specifier: ^4.0.0-alpha.36
+        version: 4.3.0
+      '@types/node':
+        specifier: ^20.11.0
+        version: 20.19.41
+      '@types/react':
+        specifier: 19.0.1
+        version: 19.0.1
+      '@types/react-dom':
+        specifier: 19.0.1
+        version: 19.0.1
+      postcss:
+        specifier: ^8.4.41
+        version: 8.5.14
+      tailwindcss:
+        specifier: ^4.0.0-alpha.36
+        version: 4.3.0
+      typescript:
+        specifier: ^5.4.5
+        version: 5.9.3
+
   apps/realtime-gateway:
     dependencies:
       '@cs/shared-ai':
@@ -268,11 +329,11 @@ importers:
         version: 2.6.1
     devDependencies:
       '@types/react':
-        specifier: ^18.3.12
-        version: 18.3.28
+        specifier: 19.0.1
+        version: 19.0.1
       '@types/react-dom':
-        specifier: ^18.3.1
-        version: 18.3.7(@types/react@18.3.28)
+        specifier: 19.0.1
+        version: 19.0.1
       react:
         specifier: ^19.0.0
         version: 19.2.6
@@ -871,19 +932,8 @@ packages:
   '@types/node@20.19.41':
     resolution: {integrity: sha512-ECymXOukMnOoVkC2bb1Vc/w/836DXncOg5m8Xj1RH7xSHZJWNYY6Zh7EH477vcnD5egKNNfy2RpNOmuChhFPgQ==}
 
-  '@types/prop-types@15.7.15':
-    resolution: {integrity: sha512-F6bEyamV9jKGAFBEmlQnesRPGOQqS2+Uwi0Em15xenOxHaf2hv6L8YCVn3rPdPJOiJfPiCnLIRyvwVaqMY3MIw==}
-
-  '@types/react-dom@18.3.7':
-    resolution: {integrity: sha512-MEe3UeoENYVFXzoXEWsvcpg6ZvlrFNlOQ7EOsvhI3CfAXwzPfO8Qwuxd40nepsYKqyyVQnTdEfv68q91yLcKrQ==}
-    peerDependencies:
-      '@types/react': ^18.0.0
-
   '@types/react-dom@19.0.1':
     resolution: {integrity: sha512-hljHij7MpWPKF6u5vojuyfV0YA4YURsQG7KT6SzV0Zs2BXAtgdTxG6A229Ub/xiWV4w/7JL8fi6aAyjshH4meA==}
-
-  '@types/react@18.3.28':
-    resolution: {integrity: sha512-z9VXpC7MWrhfWipitjNdgCauoMLRdIILQsAEV+ZesIzBq/oUlxk0m3ApZuMFCXdnS4U7KrI+l3WRUEGQ8K1QKw==}
 
   '@types/react@19.0.1':
     resolution: {integrity: sha512-YW6614BDhqbpR5KtUYzTA+zlA7nayzJRA9ljz9CQoxthR0sDisYZLuvSMsil36t4EH/uAt8T52Xb4sVw17G+SQ==}
@@ -1764,20 +1814,9 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
-  '@types/prop-types@15.7.15': {}
-
-  '@types/react-dom@18.3.7(@types/react@18.3.28)':
-    dependencies:
-      '@types/react': 18.3.28
-
   '@types/react-dom@19.0.1':
     dependencies:
-      '@types/react': 18.3.28
-
-  '@types/react@18.3.28':
-    dependencies:
-      '@types/prop-types': 15.7.15
-      csstype: 3.2.3
+      '@types/react': 19.0.1
 
   '@types/react@19.0.1':
     dependencies:
