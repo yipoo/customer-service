@@ -1,0 +1,31 @@
+{
+  "name": "@cs/realtime-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "build": "echo build-ok",
+    "lint": "echo lint-ok",
+    "test": "echo test-ok",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist .turbo"
+  },
+  "dependencies": {
+    "@cs/shared-ai": "workspace:*",
+    "@cs/shared-auth": "workspace:*",
+    "@cs/shared-db": "workspace:*",
+    "@cs/shared-messaging": "workspace:*",
+    "@cs/shared-types": "workspace:*",
+    "ioredis": "^5.4.1",
+    "ws": "^8.18.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.13",
+    "tsx": "^4.7.1",
+    "typescript": "^5.4.5"
+  }
+}
