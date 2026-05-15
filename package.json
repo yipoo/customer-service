@@ -19,7 +19,8 @@
     "db:migrate": "pnpm --filter @cs/shared-db migrate",
     "db:reset": "pnpm --filter @cs/shared-db reset",
     "db:seed": "pnpm --filter @cs/shared-db seed",
-    "docker:up": "docker-compose up -d",
+    "docker:up": "bash scripts/docker-up.sh",
+    "docker:up:force": "docker compose up -d",
     "docker:down": "docker-compose down",
     "clean": "turbo run clean && rm -rf node_modules"
   },
